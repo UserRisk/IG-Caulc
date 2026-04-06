@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Iron Golem Farm Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323:wght@400&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg:         #0e1a0f;
+      --panel:      #111f12;
+      --panel-2:    #162518;
+      --panel-3:    #1c2e1e;
+      --grass:      #5d9b3a;
+      --grass-lit:  #7ec850;
+      --emerald:    #50fa7b;
+      --emerald-dim:#2d8c4e;
+      --stone:      #8a8a8a;
+      --text:       #e8f5e9;
+      --muted:      #7fa986;
+      --danger:     #ff5555;
+      --gold:       #f1c232;
+      --border:     rgba(93,155,58,0.25);
+      --shadow:     0 24px 60px rgba(0,0,0,.6);
+      --pixel: 'Press Start 2P', monospace;
+      --mono: 'VT323', monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      font-family: var(--pixel);
+      font-size: 10px;
+      background-color: var(--bg);
+      background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Crect width='32' height='32' fill='none'/%3E%3Crect x='0' y='0' width='16' height='16' fill='rgba(255,255,255,0.012)'/%3E%3Crect x='16' y='16' width='16' height='16' fill='rgba(255,255,255,0.012)'/%3E%3C/svg%3E"),
+        radial-gradient(ellipse at 20% 10%, rgba(93,155,58,.18) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 90%, rgba(80,250,123,.10) 0%, transparent 40%);
+      color: var(--text);
+      display: grid;
+      place-items: start center;
+      padding: 32px 16px 48px;
+    }
+
+    .app { width: min(1060px, 100%); animation: fadeUp .5s ease both; }
+
+    @keyframes fadeUp {
+      from { opacity:0; transform:translateY(20px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+
+    .grass-stripe {
+      height: 10px;
+      background: repeating-linear-gradient(
+        90deg,
+        var(--grass) 0px, var(--grass) 8px,
+        var(--grass-lit) 8px, var(--grass-lit) 12px,
+        var(--grass) 12px, var(--grass) 16px,
+        #3d7020 16px, #3d7020 18px
+      );
+      opacity: .85;
+    }
+
+    .app-outer {
+      border: 3px solid var(--grass);
+      box-shadow:
+        inset 0 0 0 2px var(--bg),
+        0 0 0 2px var(--grass-lit),
+        0 0 60px rgba(80,250,123,.12),
+        var(--shadow);
+      overflow: hidden;
+    }
+
+    /* HEADER */
+    header {
+      padding: 22px 28px 18px;
+      border-bottom: 3px solid var(--grass);
+      background: linear-gradient(180deg, rgba(93,155,58,.15), transparent);
+      position: relative; overflow: hidden;
+    }
+    header::before {
+      content: ''; position: absolute; inset: 0;
+      background: repeating-linear-gradient(90deg, transparent 0px, transparent 15px, rgba(93,155,58,.04) 15px, rgba(93,155,58,.04) 16px);
+      pointer-events: none;
+    }
+    .header-inner {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 18px; position: relative; z-index: 1;
+    }
+    .header-left { display: flex; align-items: flex-start; gap: 18px; }
+    .golem-icon { flex-shrink: 0; width: 64px; height: 64px; image-rendering: pixelated; }
+    .header-text h1 {
+      font-size: clamp(0.65rem, 2vw, 1rem); color: var(--emerald);
+      line-height: 1.4; text-shadow: 0 0 20px rgba(80,250,123,.6), 2px 2px 0 #000;
+    }
+    .header-text p {
+      margin-top: 8px; font-family: var(--mono); font-size: 1.35rem;
+      color: var(--muted); line-height: 1.5; max-width: 560px;
+    }
+    .header-text p strong { color: var(--gold); }
+
+    .btn-settings {
+      flex-shrink: 0; font-family: var(--pixel); font-size: 0.55rem;
+      background: var(--panel-3); color: var(--muted);
+      border: 2px solid var(--border); padding: 10px 12px;
+      cursor: pointer; transition: border-color .15s, color .15s, transform .08s;
+      white-space: nowrap; align-self: flex-start;
+    }
+    .btn-settings:hover { border-color: var(--gold); color: var(--gold); }
+    .btn-settings:active { transform: translateY(2px); }
+
+    /* GRID */
+    .grid { display: grid; grid-template-columns: 320px 1fr; gap: 0; }
+
+    .panel { background: var(--panel); border-right: 3px solid var(--grass); padding: 22px 20px; }
+    .panel-right { background: var(--panel-2); padding: 22px 20px; }
+
+    .panel h2 {
+      font-size: 0.65rem; color: var(--grass-lit); margin-bottom: 18px;
+      letter-spacing: 0.1em; text-transform: uppercase;
+      text-shadow: 0 0 10px rgba(126,200,80,.5);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .panel h2::before {
+      content: ''; display: block; width: 8px; height: 8px;
+      background: var(--grass-lit); box-shadow: 0 0 8px var(--grass-lit); flex-shrink: 0;
+    }
+
+    /* INPUTS */
+    .field { display: grid; gap: 6px; margin-bottom: 14px; }
+    .field label { font-family: var(--mono); font-size: 1.2rem; color: var(--muted); }
+
+    input[type="number"] {
+      width: 100%; background: var(--panel-3); border: 2px solid var(--border);
+      color: var(--text); font-family: var(--mono); font-size: 1.6rem;
+      padding: 10px 12px; border-radius: 0; outline: none;
+      transition: border-color .15s, box-shadow .15s; -moz-appearance: textfield;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; }
+    input[type="number"]:focus {
+      border-color: var(--emerald);
+      box-shadow: 0 0 0 3px rgba(80,250,123,.15);
+    }
+
+    /* BUTTONS */
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 18px 0 4px; }
+
+    button {
+      font-family: var(--pixel); font-size: 0.6rem; border: none;
+      cursor: pointer; padding: 14px 10px; letter-spacing: 0.05em;
+      transition: transform .08s, filter .08s; text-transform: uppercase;
+    }
+    button:active { transform: translateY(2px); }
+
+    .btn-start {
+      background: var(--grass); color: #0a1a0a;
+      box-shadow: 0 4px 0 #2d5e1a, 0 0 20px rgba(93,155,58,.4);
+    }
+    .btn-start:hover { background: var(--grass-lit); }
+    .btn-start.running {
+      background: #e67e22; color: #1a0a00;
+      box-shadow: 0 4px 0 #9b4a0a, 0 0 20px rgba(230,126,34,.4);
+    }
+    .btn-reset {
+      background: var(--panel-3); color: var(--muted);
+      border: 2px solid var(--border); box-shadow: 0 4px 0 rgba(0,0,0,.4);
+    }
+    .btn-reset:hover { border-color: var(--danger); color: var(--danger); }
+
+    /* TIMER */
+    .timer-section { margin-top: 20px; padding-top: 18px; border-top: 2px solid var(--border); }
+    .timer-status {
+      font-family: var(--mono); font-size: 1.3rem; color: var(--muted);
+      margin-bottom: 6px; display: flex; align-items: center; gap: 8px;
+    }
+    .dot { width: 8px; height: 8px; background: var(--stone); display: inline-block; flex-shrink: 0; }
+    .dot.live { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); animation: blink 1s steps(1) infinite; }
+    .dot.paused { background: #e67e22; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+    .timer-clock {
+      font-family: var(--mono); font-size: 4.5rem; color: var(--emerald);
+      letter-spacing: 0.05em; line-height: 1;
+      text-shadow: 0 0 30px rgba(80,250,123,.7), 0 0 60px rgba(80,250,123,.3);
+    }
+    .timer-clock.paused { color: #e67e22; text-shadow: 0 0 20px rgba(230,126,34,.5); }
+    .timer-clock.idle   { color: var(--stone); text-shadow: none; }
+
+    .warning { font-family: var(--mono); font-size: 1.2rem; color: var(--danger); min-height: 1.4em; margin-top: 8px; }
+
+    /* PROGRESS */
+    .progress-wrap { margin-top: 14px; padding: 14px; background: var(--panel-3); border: 2px solid var(--border); }
+    .progress-label { font-family: var(--mono); font-size: 1.1rem; color: var(--muted); margin-bottom: 8px; }
+    .progress-track { height: 14px; background: rgba(255,255,255,.05); border: 2px solid var(--border); overflow: hidden; }
+    .progress-fill {
+      height: 100%; background: linear-gradient(90deg, var(--emerald-dim), var(--emerald));
+      transition: width .4s ease; position: relative;
+    }
+    .progress-fill::after { content:''; position:absolute; right:0; top:0; bottom:0; width:4px; background:#fff; opacity:.5; }
+    .progress-text { font-family: var(--mono); font-size: 1.2rem; color: var(--emerald); margin-top: 6px; }
+
+    /* STATS */
+    .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; background: var(--border); }
+    .stat { background: var(--panel-2); padding: 16px 14px; position: relative; transition: background .15s; }
+    .stat:hover { background: var(--panel-3); }
+    .stat::after { content:''; position:absolute; top:0; left:0; right:0; height:2px; background: var(--grass); opacity:0; transition: opacity .2s; }
+    .stat:hover::after { opacity:1; }
+    .stat-label { font-family: var(--mono); font-size: 1.15rem; color: var(--muted); margin-bottom: 8px; line-height: 1.3; }
+    .stat-value { font-family: var(--mono); font-size: 2rem; color: var(--text); line-height: 1.1; word-break: break-word; }
+    .stat-value.highlight { color: var(--emerald); text-shadow: 0 0 16px rgba(80,250,123,.4); }
+    .stat-value.gold { color: var(--gold); text-shadow: 0 0 16px rgba(241,194,50,.4); }
+
+    /* FORMULA */
+    .formula-footer { margin-top: 14px; padding: 12px; background: rgba(0,0,0,.2); border: 1px solid var(--border); }
+    .formula-footer p { font-family: var(--mono); font-size: 1.15rem; color: var(--muted); line-height: 1.7; }
+
+    /* CREDITS */
+    .credits {
+      padding: 10px 28px; border-top: 2px solid var(--border);
+      background: rgba(0,0,0,.25);
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; flex-wrap: wrap;
+    }
+    .credits span { font-family: var(--mono); font-size: 1.2rem; color: var(--muted); }
+    .credits .name { color: var(--emerald); font-family: var(--mono); font-size: 1.2rem; }
+    .credits .discord { color: #7289da; font-family: var(--mono); font-size: 1.2rem; }
+
+    /* ════ SETTINGS MODAL ════ */
+    .modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,.78); backdrop-filter: blur(5px);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 1000; opacity: 0; pointer-events: none; transition: opacity .2s;
+    }
+    .modal-overlay.open { opacity: 1; pointer-events: all; }
+
+    .modal {
+      background: var(--panel);
+      border: 3px solid var(--grass);
+      box-shadow: inset 0 0 0 2px var(--bg), 0 0 0 2px var(--grass-lit), 0 0 60px rgba(80,250,123,.2);
+      width: min(500px, 94vw);
+      transform: translateY(14px); transition: transform .2s; overflow: hidden;
+    }
+    .modal-overlay.open .modal { transform: translateY(0); }
+
+    .modal-header {
+      padding: 16px 20px; border-bottom: 2px solid var(--border);
+      background: linear-gradient(180deg, rgba(93,155,58,.12), transparent);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .modal-header h3 { font-size: 0.65rem; color: var(--grass-lit); letter-spacing: .1em; }
+
+    .modal-close {
+      font-family: var(--pixel); font-size: 0.55rem;
+      background: transparent; border: 2px solid var(--border);
+      color: var(--muted); padding: 6px 10px; cursor: pointer;
+      transition: border-color .12s, color .12s;
+    }
+    .modal-close:hover { border-color: var(--danger); color: var(--danger); }
+
+    .modal-body { padding: 20px; }
+
+    .modal-section-title {
+      font-family: var(--mono); font-size: 1.3rem; color: var(--gold);
+      margin-bottom: 10px; letter-spacing: .05em;
+    }
+
+    .rate-presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 4px; }
+
+    .btn-preset {
+      font-family: var(--mono); font-size: 1.1rem;
+      background: var(--panel-3); color: var(--muted);
+      border: 2px solid var(--border); padding: 10px 6px;
+      cursor: pointer; transition: border-color .12s, color .12s;
+      text-align: center; line-height: 1.4;
+    }
+    .btn-preset:hover { border-color: var(--emerald); color: var(--emerald); }
+    .btn-preset.active {
+      border-color: var(--emerald); color: var(--emerald);
+      background: rgba(80,250,123,.07);
+    }
+
+    .modal-divider { border: none; border-top: 2px solid var(--border); margin: 16px 0; }
+
+    .custom-rate-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; }
+
+    .btn-apply {
+      font-family: var(--pixel); font-size: 0.5rem;
+      background: var(--grass); color: #0a1a0a;
+      border: none; padding: 13px 12px; cursor: pointer;
+      box-shadow: 0 3px 0 #2d5e1a; white-space: nowrap;
+    }
+    .btn-apply:hover { background: var(--grass-lit); }
+
+    .rate-badge {
+      font-family: var(--mono); font-size: 1.2rem; color: var(--muted); margin-top: 14px;
+    }
+    .rate-badge strong { color: var(--emerald); }
+
+    .modal-footer {
+      padding: 14px 20px; border-top: 2px solid var(--border);
+      background: rgba(0,0,0,.2); display: flex; justify-content: flex-end;
+    }
+    .btn-save {
+      font-family: var(--pixel); font-size: 0.6rem;
+      background: var(--grass); color: #0a1a0a;
+      border: none; padding: 13px 18px; cursor: pointer;
+      box-shadow: 0 4px 0 #2d5e1a;
+    }
+    .btn-save:hover { background: var(--grass-lit); }
+
+    /* RESPONSIVE */
+    @media (max-width: 780px) {
+      .grid { grid-template-columns: 1fr; }
+      .panel { border-right: none; border-bottom: 3px solid var(--grass); }
+      .stats-grid { grid-template-columns: 1fr; }
+      .header-inner { flex-direction: column; }
+      .rate-presets { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    /* SCANLINES */
+    body::after {
+      content: ''; position: fixed; inset: 0;
+      background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,.04) 2px, rgba(0,0,0,.04) 4px);
+      pointer-events: none; z-index: 9998;
+    }
+  </style>
+</head>
+<body>
+
+<!-- SETTINGS MODAL -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>⚙ Settings — Rate Config</h3>
+      <button class="modal-close" id="modalClose">✕ CLOSE</button>
+    </div>
+    <div class="modal-body">
+
+      <div class="modal-section-title">Quick Presets</div>
+      <div class="rate-presets" id="presets">
+        <button class="btn-preset active" data-rate="11687.5">Default<br><strong>11,687</strong></button>
+        <button class="btn-preset" data-rate="8000">Low<br><strong>8,000</strong></button>
+        <button class="btn-preset" data-rate="10000">Med-Low<br><strong>10,000</strong></button>
+        <button class="btn-preset" data-rate="12500">Medium<br><strong>12,500</strong></button>
+        <button class="btn-preset" data-rate="15000">High<br><strong>15,000</strong></button>
+        <button class="btn-preset" data-rate="20000">Very High<br><strong>20,000</strong></button>
+      </div>
+
+      <hr class="modal-divider">
+
+      <div class="modal-section-title">Custom Rate</div>
+      <div class="custom-rate-row">
+        <div class="field" style="margin:0">
+          <label>Your rate per spawner / hr</label>
+          <input type="number" id="customRateInput" min="1" placeholder="e.g. 13500" />
+        </div>
+        <button class="btn-apply" id="applyCustomRate">APPLY</button>
+      </div>
+
+      <div class="rate-badge">
+        Active: <strong id="activeRateDisplay">11,687.5</strong> /spawner/hr
+      </div>
+
+    </div>
+    <div class="modal-footer">
+      <button class="btn-save" id="modalSave">✔ SAVE &amp; CLOSE</button>
+    </div>
+  </div>
+</div>
+
+<!-- APP -->
+<div class="app">
+  <div class="app-outer">
+    <div class="grass-stripe"></div>
+
+    <header>
+      <div class="header-inner">
+        <div class="header-left">
+          <svg class="golem-icon" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+            <rect x="5" y="5" width="6" height="7" fill="#aaa"/>
+            <rect x="5" y="1" width="6" height="4" fill="#bbb"/>
+            <rect x="6" y="2" width="1" height="1" fill="#c0392b"/>
+            <rect x="9" y="2" width="1" height="1" fill="#c0392b"/>
+            <rect x="7" y="3" width="2" height="1" fill="#888"/>
+            <rect x="2" y="5" width="3" height="5" fill="#999"/>
+            <rect x="11" y="5" width="3" height="5" fill="#999"/>
+            <rect x="5" y="12" width="2" height="3" fill="#888"/>
+            <rect x="9" y="12" width="2" height="3" fill="#888"/>
+            <rect x="1" y="4" width="1" height="1" fill="#e74c3c"/>
+            <rect x="2" y="4" width="1" height="1" fill="#e74c3c"/>
+            <rect x="1" y="5" width="1" height="1" fill="#e74c3c"/>
+            <rect x="2" y="3" width="1" height="3" fill="#27ae60"/>
+          </svg>
+          <div class="header-text">
+            <h1>Iron Golem Farm Tracker</h1>
+            <p>Live AFK earnings tracker. Rate: <strong id="headerRateText">11,687.5 /spawner/hr</strong></p>
+          </div>
+        </div>
+        <button class="btn-settings" id="openSettings">⚙ SETTINGS</button>
+      </div>
+    </header>
+
+    <div class="grid">
+
+      <!-- LEFT -->
+      <div class="panel">
+        <h2>Farm Setup</h2>
+
+        <div class="field">
+          <label>⚙ Iron Golem Spawners</label>
+          <input id="spawners" type="number" min="0" value="16" />
+        </div>
+        <div class="field">
+          <label>💰 Current Balance</label>
+          <input id="currentMoney" type="number" min="0" value="0" />
+        </div>
+        <div class="field">
+          <label>🟫 Spawner Price</label>
+          <input id="price" type="number" min="0" value="250000" />
+        </div>
+
+        <div class="btn-row">
+          <button class="btn-start" id="startPauseBtn">▶ START</button>
+          <button class="btn-reset" id="resetBtn">↺ RESET</button>
+        </div>
+
+        <div class="warning" id="warning"></div>
+
+        <div class="timer-section">
+          <div class="timer-status">
+            <span class="dot" id="dot"></span>
+            <span id="statusText">Session idle</span>
+          </div>
+          <div class="timer-clock idle" id="timerDisplay">00:00:00</div>
+        </div>
+
+        <div class="progress-wrap">
+          <div class="progress-label">Progress to next spawner</div>
+          <div class="progress-track">
+            <div class="progress-fill" id="progressFill" style="width:0%"></div>
+          </div>
+          <div class="progress-text" id="progressText">0%</div>
+        </div>
+      </div>
+
+      <!-- RIGHT -->
+      <div class="panel panel-right">
+        <h2>Live Earnings</h2>
+
+        <div class="stats-grid">
+
+          <div class="stat">
+            <div class="stat-label">⏱ Income per hour</div>
+            <div class="stat-value highlight" id="incomeHour">—</div>
+          </div>
+
+          <div class="stat">
+            <div class="stat-label">📅 Income per day</div>
+            <div class="stat-value" id="incomeDay">—</div>
+          </div>
+
+          <div class="stat">
+            <div class="stat-label">📈 Earned this session</div>
+            <div class="stat-value highlight" id="earnedSession">0</div>
+          </div>
+
+          <div class="stat">
+            <div class="stat-label">⏳ Time to next spawner</div>
+            <div class="stat-value gold" id="nextSpawnerTime">—</div>
+          </div>
+
+          <div class="stat">
+            <div class="stat-label">📦 Spawners from profit</div>
+            <div class="stat-value" id="spawnersFromProfit">0</div>
+          </div>
+
+          <div class="stat">
+            <div class="stat-label">💼 Money right now</div>
+            <div class="stat-value" id="moneyNow">—</div>
+          </div>
+
+          <div class="stat">
+            <div class="stat-label">🏁 Money after AFK</div>
+            <div class="stat-value highlight" id="moneyAfterAfk">—</div>
+          </div>
+
+          <div class="stat">
+            <div class="stat-label">🛒 IGs you can buy after AFK</div>
+            <div class="stat-value gold" id="igsAfterAfk">0</div>
+          </div>
+
+        </div>
+
+        <div class="formula-footer">
+          <p>
+            hourly = spawners × rate_per_spawner<br>
+            session_profit = hourly × elapsed_hours<br>
+            total = balance + session_profit
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="grass-stripe"></div>
+
+    <div class="credits">
+      <span>Made by <span class="name">Risk</span></span>
+      <span class="discord">Discord: r1skx</span>
+    </div>
+  </div>
+</div>
+
+<script>
+  let RATE = 11687.5;
+  let running = false, startedAt = null, elapsedBefore = 0, interval = null;
+
+  const spawnersInput     = document.getElementById('spawners');
+  const currentMoneyInput = document.getElementById('currentMoney');
+  const priceInput        = document.getElementById('price');
+  const startPauseBtn     = document.getElementById('startPauseBtn');
+  const resetBtn          = document.getElementById('resetBtn');
+  const timerDisplay      = document.getElementById('timerDisplay');
+  const statusText        = document.getElementById('statusText');
+  const dot               = document.getElementById('dot');
+  const warningEl         = document.getElementById('warning');
+  const progressFill      = document.getElementById('progressFill');
+  const progressText      = document.getElementById('progressText');
+  const incomeHourEl         = document.getElementById('incomeHour');
+  const incomeDayEl          = document.getElementById('incomeDay');
+  const earnedSessionEl      = document.getElementById('earnedSession');
+  const nextSpawnerTimeEl    = document.getElementById('nextSpawnerTime');
+  const spawnersFromProfitEl = document.getElementById('spawnersFromProfit');
+  const moneyNowEl           = document.getElementById('moneyNow');
+  const moneyAfterAfkEl      = document.getElementById('moneyAfterAfk');
+  const igsAfterAfkEl        = document.getElementById('igsAfterAfk');
+  const headerRateText       = document.getElementById('headerRateText');
+  const modalOverlay         = document.getElementById('modalOverlay');
+  const openSettingsBtn      = document.getElementById('openSettings');
+  const modalClose           = document.getElementById('modalClose');
+  const modalSave            = document.getElementById('modalSave');
+  const customRateInput      = document.getElementById('customRateInput');
+  const applyCustomBtn       = document.getElementById('applyCustomRate');
+  const activeRateDisplay    = document.getElementById('activeRateDisplay');
+  const presetBtns           = document.querySelectorAll('.btn-preset');
+
+  function fmt(v) {
+    if (!Number.isFinite(v)) return '0';
+    if (v >= 1e9) return (v/1e9).toFixed(2)+'B';
+    if (v >= 1e6) return (v/1e6).toFixed(2)+'M';
+    if (v >= 1e3) return (v/1e3).toFixed(1)+'k';
+    return Math.round(v).toLocaleString();
+  }
+  function fmtClock(ms) {
+    const s  = Math.floor(ms/1000);
+    return [Math.floor(s/3600), Math.floor((s%3600)/60), s%60]
+      .map(n => String(n).padStart(2,'0')).join(':');
+  }
+  function fmtDur(h) {
+    if (!Number.isFinite(h) || h < 0) return '∞';
+    const m = Math.round(h*60), hh=Math.floor(m/60), mm=m%60;
+    if (hh===0) return mm+'m';
+    if (mm===0) return hh+'h';
+    return hh+'h '+mm+'m';
+  }
+
+  function elapsed() {
+    if (!running||!startedAt) return elapsedBefore;
+    return elapsedBefore+(Date.now()-startedAt);
+  }
+  function getVals() {
+    return {
+      spawners:     Math.max(0,Number(spawnersInput.value)||0),
+      currentMoney: Math.max(0,Number(currentMoneyInput.value)||0),
+      price:        Math.max(0,Number(priceInput.value)||0),
+    };
+  }
+
+  function update() {
+    const {spawners,currentMoney,price} = getVals();
+    const hourly = spawners*RATE, daily = hourly*24;
+    const elMs   = elapsed(), elHrs = elMs/3600000;
+    const earned = hourly*elHrs, total = currentMoney+earned;
+    const toNext = hourly>0&&price>0 ? Math.max(0,price-total)/hourly : Infinity;
+    const buyable= price>0 ? earned/price : 0;
+    const igs    = price>0 ? Math.floor(total/price) : 0;
+
+    let pct = 0;
+    if (price>0) {
+      const prev = Math.floor(total/price)*price;
+      pct = Math.min(100,((total-prev)/price)*100);
+    }
+
+    timerDisplay.textContent         = fmtClock(elMs);
+    incomeHourEl.textContent         = fmt(hourly)+'/h';
+    incomeDayEl.textContent          = fmt(daily)+'/day';
+    earnedSessionEl.textContent      = fmt(earned);
+    nextSpawnerTimeEl.textContent    = (hourly>0&&price>0) ? fmtDur(toNext) : '—';
+    spawnersFromProfitEl.textContent = price>0 ? buyable.toFixed(2) : '—';
+    moneyNowEl.textContent           = fmt(total);
+    moneyAfterAfkEl.textContent      = fmt(total);
+    igsAfterAfkEl.textContent        = price>0 ? igs.toLocaleString() : '—';
+    progressFill.style.width         = pct.toFixed(1)+'%';
+    progressText.textContent         = pct.toFixed(1)+'%  ('+fmt(total)+' / '+fmt(price)+')';
+
+    warningEl.textContent = '';
+    if (spawners<0) warningEl.textContent = '! Spawners cannot be negative';
+    if (price<0)    warningEl.textContent = '! Price cannot be negative';
+  }
+
+  function setRunning(state) {
+    if (state) {
+      running=true; startedAt=Date.now();
+      startPauseBtn.textContent='⏸ PAUSE';
+      startPauseBtn.classList.add('running');
+      statusText.textContent='Session running';
+      dot.className='dot live';
+      timerDisplay.classList.remove('idle','paused');
+      interval=setInterval(update,200); update();
+    } else {
+      elapsedBefore=elapsed(); running=false; startedAt=null;
+      startPauseBtn.textContent='▶ RESUME';
+      startPauseBtn.classList.add('running');
+      statusText.textContent='Session paused';
+      dot.className='dot paused';
+      timerDisplay.classList.add('paused');
+      clearInterval(interval); interval=null; update();
+    }
+  }
+
+  startPauseBtn.addEventListener('click', ()=>{ running ? setRunning(false) : setRunning(true); });
+
+  resetBtn.addEventListener('click', ()=>{
+    clearInterval(interval);
+    interval=null; running=false; startedAt=null; elapsedBefore=0;
+    startPauseBtn.textContent='▶ START';
+    startPauseBtn.classList.remove('running');
+    statusText.textContent='Session idle';
+    dot.className='dot';
+    timerDisplay.classList.remove('paused');
+    timerDisplay.classList.add('idle');
+    progressFill.style.width='0%';
+    progressText.textContent='0%';
+    update();
+  });
+
+  [spawnersInput,currentMoneyInput,priceInput].forEach(el=>el.addEventListener('input',update));
+
+  /* SETTINGS */
+  function refreshModal() {
+    activeRateDisplay.textContent = RATE.toLocaleString(undefined,{maximumFractionDigits:1});
+    headerRateText.textContent    = RATE.toLocaleString(undefined,{maximumFractionDigits:1})+' /spawner/hr';
+    presetBtns.forEach(b=>b.classList.toggle('active', parseFloat(b.dataset.rate)===RATE));
+  }
+  function applyRate(val) {
+    const r=parseFloat(val);
+    if (!isNaN(r)&&r>0) { RATE=r; refreshModal(); update(); }
+  }
+
+  openSettingsBtn.addEventListener('click', ()=>{ modalOverlay.classList.add('open'); refreshModal(); });
+  modalClose.addEventListener('click', ()=>modalOverlay.classList.remove('open'));
+  modalSave.addEventListener('click',  ()=>modalOverlay.classList.remove('open'));
+  modalOverlay.addEventListener('click', e=>{ if(e.target===modalOverlay) modalOverlay.classList.remove('open'); });
+
+  presetBtns.forEach(b=>{
+    b.addEventListener('click', ()=>{ applyRate(b.dataset.rate); customRateInput.value=''; });
+  });
+  applyCustomBtn.addEventListener('click', ()=>{ if(customRateInput.value) applyRate(customRateInput.value); });
+  customRateInput.addEventListener('keydown', e=>{ if(e.key==='Enter') applyRate(customRateInput.value); });
+
+  timerDisplay.classList.add('idle');
+  refreshModal();
+  update();
+</script>
+</body>
+</html>
